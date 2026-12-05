@@ -3,114 +3,309 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <title>Тест сигнала</title>
+  <title>Задания и отчёты</title>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
+    :root {
+      --bg: #141022;
+      --card: #221a38;
+      --card-2: #2e234b;
+      --text: #f7f4ff;
+      --muted: #c2b7de;
+      --accent: #ff6b3d;
+      --ok: #38d996;
+      --warn: #ffbe3b;
+      --bad: #ff5c77;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
       min-height: 100vh;
-      display: grid;
-      place-items: center;
-      background: #141022;
-      color: #fff;
-      font-family: system-ui, sans-serif;
-      padding: 20px;
-      text-align: center;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 14px;
       transition: background 0.25s;
     }
-    body.alert { background: #6b1d4f; }
+    body.alert { background: #591b46; }
+    .wrap { max-width: 480px; margin: 0 auto; display: grid; gap: 12px; }
     .card {
-      width: 100%;
-      max-width: 380px;
-      background: #231b38;
-      border-radius: 20px;
-      padding: 24px;
-      display: grid;
-      gap: 16px;
-    }
-    .status { font-size: 14px; color: #cfc5ea; }
-    .big-btn {
-      border: 0;
+      background: var(--card);
       border-radius: 18px;
-      padding: 26px 18px;
-      font-size: 22px;
-      font-weight: 700;
-      color: #fff;
-      background: #ff6b3d;
+      padding: 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .status { font-size: 13px; color: var(--muted); font-weight: 600; }
+    .roles { display: flex; gap: 8px; margin-top: 10px; }
+    button, input {
+      font: inherit;
+      border-radius: 12px;
+      border: 0;
+    }
+    button {
+      background: var(--card-2);
+      color: var(--text);
+      padding: 12px 14px;
+      font-weight: 600;
       cursor: pointer;
     }
-    .big-btn:active { transform: scale(0.98); }
-    .box {
+    button:active { transform: scale(0.98); }
+    button.active { background: var(--accent); color: #fff; }
+    .section-title { font-size: 14px; color: var(--muted); margin-bottom: 10px; font-weight: 600; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .task-btn {
+      text-align: left;
+      padding: 14px;
+      border-radius: 14px;
+      display: grid;
+      gap: 4px;
+    }
+    .task-btn span { font-size: 16px; }
+    .task-btn small { font-size: 12px; color: var(--muted); font-weight: 400; }
+    .custom-row { display: flex; gap: 8px; margin-top: 10px; }
+    input {
+      flex: 1;
+      min-width: 0;
+      background: #141022;
+      color: var(--text);
+      padding: 11px 12px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .send-btn { background: var(--accent); color: #fff; padding: 11px 16px; }
+    .active-task {
       background: #141022;
       border-radius: 14px;
-      padding: 16px;
-      font-size: 18px;
-      min-height: 54px;
-      display: grid;
-      place-items: center;
+      padding: 14px;
+      font-size: 17px;
+      line-height: 1.4;
+      border-left: 4px solid var(--accent);
     }
+    .report-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .rep-done { background: #1e6b4b; color: #fff; }
+    .rep-soon { background: #7a5814; color: #fff; }
+    .rep-help { background: #7c2338; color: #fff; }
+    .log { display: grid; gap: 8px; max-height: 240px; overflow-y: auto; }
+    .log-item {
+      background: #141022;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      line-height: 1.35;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .log-time { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .tag-ok { color: var(--ok); font-weight: 700; }
+    .tag-soon { color: var(--warn); font-weight: 700; }
+    .tag-help { color: var(--bad); font-weight: 700; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div id="status" class="status">Подключаюсь...</div>
-    <button class="big-btn" onclick="sendPing()">ПОДАТЬ СИГНАЛ</button>
-    <div id="box" class="box">Ждём сигнал</div>
+  <div class="wrap">
+    <div class="card">
+      <div class="top-bar">
+        <strong>Задания и отчёты</strong>
+        <span id="status" class="status">Подключаюсь...</span>
+      </div>
+      <div class="roles">
+        <button id="roleVanya" onclick="setRole('Ваня')" style="flex:1">Я Ваня</button>
+        <button id="roleSon" onclick="setRole('Сын')" style="flex:1">Сын</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Отправить задание</div>
+      <div class="grid">
+        <button class="task-btn" onclick="sendTask('Сделай чаю')">
+          <span>Сделай чаю</span>
+          <small>Быстрое задание</small>
+        </button>
+        <button class="task-btn" onclick="sendTask('Убери в комнате')">
+          <span>Убери в комнате</span>
+          <small>Порядок и вещи</small>
+        </button>
+        <button class="task-btn" onclick="sendTask('Вынеси мусор')">
+          <span>Вынеси мусор</span>
+          <small>Домашнее дело</small>
+        </button>
+        <button class="task-btn" onclick="sendTask('Сделай уроки')">
+          <span>Сделай уроки</span>
+          <small>Учёба</small>
+        </button>
+      </div>
+      <div class="custom-row">
+        <input id="customTaskInput" placeholder="Своё задание..." />
+        <button class="send-btn" onclick="sendCustomTask()">Дать</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Текущее задание и отчёт о выполнении</div>
+      <div id="currentTask" class="active-task">Заданий пока нет</div>
+      <div class="report-grid">
+        <button class="rep-done" onclick="sendReport('done', 'Выполнено!')">Выполнено!</button>
+        <button class="rep-soon" onclick="sendReport('soon', 'Скоро сделаю')">Скоро сделаю</button>
+        <button class="rep-help" onclick="sendReport('help', 'Нужна помощь')">Помощь</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Журнал заданий и отчётов</div>
+      <div id="log" class="log">
+        <div class="log-item"><span>Пока записей нет</span><span class="log-time">—</span></div>
+      </div>
+    </div>
   </div>
 
   <script>
     const topic = 'warmth-k94x2m-vanya-kristina-88';
-    const id = 'dev_' + Math.random().toString(16).slice(2, 8);
+    const clientId = 'home_' + Math.random().toString(16).slice(2, 8);
+    let role = localStorage.getItem('home_role') || 'Ваня';
+    let lastTaskText = localStorage.getItem('home_last_task') || 'Заданий пока нет';
+    let logs = JSON.parse(localStorage.getItem('home_logs') || '[]');
+
     const statusEl = document.getElementById('status');
-    const boxEl = document.getElementById('box');
+    const currentTaskEl = document.getElementById('currentTask');
+    const logEl = document.getElementById('log');
+
+    renderRole();
+    currentTaskEl.textContent = lastTaskText;
+    renderLogs();
 
     const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-      clientId: id,
+      clientId,
       clean: true,
       reconnectPeriod: 2000
     });
 
     client.on('connect', () => {
-      statusEl.textContent = 'Подключено к каналу';
+      statusEl.textContent = 'Подключено';
       client.subscribe(topic);
     });
 
     client.on('error', () => {
-      statusEl.textContent = 'Ошибка соединения';
+      statusEl.textContent = 'Ошибка связи';
     });
 
     client.on('offline', () => {
-      statusEl.textContent = 'Нет сети / переподключение';
+      statusEl.textContent = 'Переподключение...';
     });
 
     client.on('message', (t, payload) => {
       if (t !== topic) return;
       try {
-        const data = JSON.parse(payload.toString());
-        if (!data || data.sender === id) return;
-        const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        boxEl.textContent = 'СИГНАЛ в ' + time + '!';
-        document.body.classList.add('alert');
-        setTimeout(() => document.body.classList.remove('alert'), 900);
-        playMelody();
+        const msg = JSON.parse(payload.toString());
+        if (!msg || msg.sender === clientId) return;
+        handleIncoming(msg);
       } catch (e) {}
     });
 
-    function sendPing() {
-      playBeep(523.25, 0.12);
-      if (!client.connected) {
-        boxEl.textContent = 'Нет подключения';
-        return;
-      }
-      client.publish(topic, JSON.stringify({ sender: id, t: Date.now() }));
-      boxEl.textContent = 'Сигнал отправлен';
+    function setRole(newRole) {
+      role = newRole;
+      localStorage.setItem('home_role', role);
+      renderRole();
+      playBeep(660, 0.12);
     }
 
-    function playMelody() {
-      const notes = [523.25, 659.25, 783.99, 1046.5];
-      notes.forEach((freq, idx) => {
-        setTimeout(() => playBeep(freq, 0.22), idx * 140);
-      });
+    function renderRole() {
+      document.getElementById('roleVanya').classList.toggle('active', role === 'Ваня');
+      document.getElementById('roleSon').classList.toggle('active', role === 'Сын');
+    }
+
+    function sendTask(taskText) {
+      const clean = String(taskText || '').trim();
+      if (!clean) return;
+      playBeep(587.33, 0.14);
+      const msg = {
+        sender: clientId,
+        type: 'task',
+        from: role,
+        text: clean,
+        ts: Date.now()
+      };
+      lastTaskText = 'Задание: ' + clean;
+      localStorage.setItem('home_last_task', lastTaskText);
+      currentTaskEl.textContent = lastTaskText;
+      addLog('task', role + ': ' + clean);
+      if (client.connected) client.publish(topic, JSON.stringify(msg));
+    }
+
+    function sendCustomTask() {
+      const input = document.getElementById('customTaskInput');
+      const text = input.value.trim();
+      if (!text) return;
+      sendTask(text);
+      input.value = '';
+    }
+
+    function sendReport(statusCode, statusLabel) {
+      playBeep(783.99, 0.14);
+      const taskShort = lastTaskText.replace(/^Задание:\s*/, '');
+      const text = role + ' — ' + statusLabel + (taskShort && taskShort !== 'Заданий пока нет' ? ' («' + taskShort + '»)' : '');
+      const msg = {
+        sender: clientId,
+        type: 'report',
+        statusCode,
+        from: role,
+        text,
+        ts: Date.now()
+      };
+      addLog(statusCode, text);
+      if (client.connected) client.publish(topic, JSON.stringify(msg));
+    }
+
+    function handleIncoming(msg) {
+      if (msg.type === 'task') {
+        lastTaskText = 'Задание: ' + msg.text;
+        localStorage.setItem('home_last_task', lastTaskText);
+        currentTaskEl.textContent = lastTaskText;
+        addLog('task', msg.from + ': ' + msg.text);
+        triggerAlert('Новое задание: ' + msg.text, true);
+      } else if (msg.type === 'report') {
+        addLog(msg.statusCode || 'done', msg.text);
+        triggerAlert(msg.text, false);
+      }
+    }
+
+    function triggerAlert(spokenText, longMelody) {
+      document.body.classList.add('alert');
+      setTimeout(() => document.body.classList.remove('alert'), 1000);
+      if (longMelody) {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          setTimeout(() => playBeep(f, 0.2), i * 140);
+        });
+      } else {
+        playBeep(880, 0.25);
+      }
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(spokenText);
+          u.lang = 'ru-RU';
+          window.speechSynthesis.speak(u);
+        }
+      } catch (e) {}
+    }
+
+    function addLog(kind, text) {
+      const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      logs.unshift({ kind, text, time });
+      logs = logs.slice(0, 30);
+      localStorage.setItem('home_logs', JSON.stringify(logs));
+      renderLogs();
+    }
+
+    function renderLogs() {
+      if (!logs.length) {
+        logEl.innerHTML = '<div class="log-item"><span>Пока записей нет</span><span class="log-time">—</span></div>';
+        return;
+      }
+      logEl.innerHTML = logs.map(item => {
+        const cls = item.kind === 'done' ? 'tag-ok' : item.kind === 'soon' ? 'tag-soon' : item.kind === 'help' ? 'tag-help' : '';
+        return `<div class="log-item"><span class="${cls}">${escapeHtml(item.text)}</span><span class="log-time">${escapeHtml(item.time)}</span></div>`;
+      }).join('');
     }
 
     function playBeep(freq, dur) {
@@ -128,6 +323,12 @@
         osc.start();
         setTimeout(() => { osc.stop(); ctx.close(); }, dur * 1000);
       } catch (e) {}
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
     }
   </script>
 </body>
