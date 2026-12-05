@@ -3,283 +3,131 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <title>Пульт тепла и голоса</title>
+  <title>Тест сигнала</title>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
-    :root {
-      --bg: #160c24;
-      --card: #24133b;
-      --card-2: #2f194d;
-      --text: #f7f2ff;
-      --muted: #b9a7d6;
-      --accent: #ff7a45;
-      --ok: #38d996;
-      --warn: #ffbe3b;
-      --bad: #ff5c77;
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: radial-gradient(circle at top, #2c1649, var(--bg) 65%);
-      color: var(--text);
       min-height: 100vh;
-      padding: 14px;
-    }
-    .wrap { max-width: 520px; margin: 0 auto; display: grid; gap: 12px; }
-    .box {
-      background: var(--card);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 16px;
-      padding: 14px;
-    }
-    h1 { margin: 0 0 4px; font-size: 20px; }
-    p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
-    .status {
-      margin-top: 10px;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      background: var(--card-2);
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); }
-    .dot.ok { background: var(--ok); }
-    .dot.bad { background: var(--bad); }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-    button, input {
-      font: inherit;
-      border-radius: 12px;
-      border: 1px solid rgba(255,255,255,0.12);
-    }
-    button {
-      background: var(--card-2);
-      color: var(--text);
-      padding: 10px 14px;
-      cursor: pointer;
-      font-weight: 600;
-    }
-    button.active { background: var(--accent); color: #fff; border-color: transparent; }
-    input {
-      flex: 1;
-      min-width: 180px;
-      background: #140a21;
-      color: var(--text);
-      padding: 10px 12px;
-    }
-    .feed {
-      margin-top: 8px;
-      padding: 12px;
-      border-radius: 12px;
-      background: #140a21;
-      min-height: 54px;
-      font-size: 14px;
-    }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-    .sig-btn {
-      text-align: left;
-      padding: 14px;
-      border-radius: 14px;
-      background: var(--card-2);
       display: grid;
-      gap: 4px;
+      place-items: center;
+      background: #141022;
+      color: #fff;
+      font-family: system-ui, sans-serif;
+      padding: 20px;
+      text-align: center;
+      transition: background 0.25s;
     }
-    .sig-btn small { color: var(--muted); font-weight: 400; font-size: 12px; }
-    .flash { animation: pulse 0.9s ease 2; }
-    @keyframes pulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(255,122,69,0); }
-      50% { box-shadow: 0 0 0 8px rgba(255,122,69,0.35); }
+    body.alert { background: #6b1d4f; }
+    .card {
+      width: 100%;
+      max-width: 380px;
+      background: #231b38;
+      border-radius: 20px;
+      padding: 24px;
+      display: grid;
+      gap: 16px;
+    }
+    .status { font-size: 14px; color: #cfc5ea; }
+    .big-btn {
+      border: 0;
+      border-radius: 18px;
+      padding: 26px 18px;
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+      background: #ff6b3d;
+      cursor: pointer;
+    }
+    .big-btn:active { transform: scale(0.98); }
+    .box {
+      background: #141022;
+      border-radius: 14px;
+      padding: 16px;
+      font-size: 18px;
+      min-height: 54px;
+      display: grid;
+      place-items: center;
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div id="topCard" class="box">
-      <h1>Пульт тепла и голоса</h1>
-      <p>Сигналы и быстрые ответы по WebSocket (MQTT)</p>
-      <div class="status">
-        <span id="dot" class="dot"></span>
-        <span id="statusText">Подключение к WebSocket...</span>
-      </div>
-      <div class="row">
-        <button id="roleKristina" onclick="setRole('Кристина')">Я Кристина</button>
-        <button id="roleVanya" onclick="setRole('Ваня')">Я Ваня</button>
-      </div>
-    </div>
-
-    <div class="box">
-      <p>Канал связи:</p>
-      <div class="row">
-        <input id="channelInput" value="warmth-k94x2m-vanya-kristina-88" />
-        <button onclick="reconnectChannel()">Подключить</button>
-      </div>
-    </div>
-
-    <div class="box">
-      <strong id="incomingTitle">Входящие сигналы</strong>
-      <div id="feed" class="feed">Сигналов пока нет</div>
-
-      <div class="grid">
-        <button class="sig-btn" onclick="sendSignal('Скучаю', 'Я безумно скучаю!')">
-          <span>Я безумно скучаю</span>
-          <small>Тёплый сигнал</small>
-        </button>
-        <button class="sig-btn" onclick="sendSignal('Обнимаю', 'Крепко обнимаю тебя!')">
-          <span>Крепко обнимаю</span>
-          <small>Сигнал тепла</small>
-        </button>
-        <button class="sig-btn" onclick="sendSignal('Фото', 'Сделай, пожалуйста, фотку!')">
-          <span>Жду фотку</span>
-          <small>Запрос фото</small>
-        </button>
-        <button class="sig-btn" onclick="sendSignal('На связи', 'Я на связи и рядом!')">
-          <span>Я на связи</span>
-          <small>Быстрый отклик</small>
-        </button>
-      </div>
-    </div>
+  <div class="card">
+    <div id="status" class="status">Подключаюсь...</div>
+    <button class="big-btn" onclick="sendPing()">ПОДАТЬ СИГНАЛ</button>
+    <div id="box" class="box">Ждём сигнал</div>
   </div>
 
   <script>
-    const BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
-    let role = localStorage.getItem('warmth_role') || 'Ваня';
-    let channel = localStorage.getItem('warmth_channel') || 'warmth-k94x2m-vanya-kristina-88';
-    let client = null;
+    const topic = 'warmth-k94x2m-vanya-kristina-88';
+    const id = 'dev_' + Math.random().toString(16).slice(2, 8);
+    const statusEl = document.getElementById('status');
+    const boxEl = document.getElementById('box');
 
-    document.getElementById('channelInput').value = channel;
-    renderRole();
-    connectMqtt();
+    const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+      clientId: id,
+      clean: true,
+      reconnectPeriod: 2000
+    });
 
-    function setRole(newRole) {
-      role = newRole;
-      localStorage.setItem('warmth_role', role);
-      renderRole();
-      playTone(660);
-    }
+    client.on('connect', () => {
+      statusEl.textContent = 'Подключено к каналу';
+      client.subscribe(topic);
+    });
 
-    function renderRole() {
-      document.getElementById('roleKristina').classList.toggle('active', role === 'Кристина');
-      document.getElementById('roleVanya').classList.toggle('active', role === 'Ваня');
-      document.getElementById('incomingTitle').textContent =
-        role === 'Ваня' ? 'Сигналы от Кристины' : 'Сигналы от Вани';
-    }
+    client.on('error', () => {
+      statusEl.textContent = 'Ошибка соединения';
+    });
 
-    function setStatus(state, text) {
-      const dot = document.getElementById('dot');
-      dot.className = 'dot ' + state;
-      document.getElementById('statusText').textContent = text;
-    }
+    client.on('offline', () => {
+      statusEl.textContent = 'Нет сети / переподключение';
+    });
 
-    function reconnectChannel() {
-      const val = document.getElementById('channelInput').value.trim();
-      if (!val) return;
-      channel = val;
-      localStorage.setItem('warmth_channel', channel);
-      connectMqtt();
-    }
+    client.on('message', (t, payload) => {
+      if (t !== topic) return;
+      try {
+        const data = JSON.parse(payload.toString());
+        if (!data || data.sender === id) return;
+        const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        boxEl.textContent = 'СИГНАЛ в ' + time + '!';
+        document.body.classList.add('alert');
+        setTimeout(() => document.body.classList.remove('alert'), 900);
+        playMelody();
+      } catch (e) {}
+    });
 
-    function connectMqtt() {
-      if (client) {
-        try { client.end(true); } catch (e) {}
-      }
-      setStatus('', 'Подключение к WebSocket...');
-      const clientId = 'warmth_' + role + '_' + Math.random().toString(16).slice(2, 8);
-      client = mqtt.connect(BROKER_URL, {
-        clientId,
-        clean: true,
-        connectTimeout: 8000,
-        reconnectPeriod: 3000
-      });
-
-      client.on('connect', () => {
-        setStatus('ok', 'Подключено: ' + channel);
-        client.subscribe(channel, { qos: 0 });
-      });
-
-      client.on('reconnect', () => {
-        setStatus('', 'Переподключение к WebSocket...');
-      });
-
-      client.on('error', () => {
-        setStatus('bad', 'Ошибка WebSocket-соединения');
-      });
-
-      client.on('offline', () => {
-        setStatus('bad', 'Нет связи с брокером');
-      });
-
-      client.on('message', (topic, payload) => {
-        if (topic !== channel) return;
-        try {
-          const data = JSON.parse(payload.toString());
-          if (!data || data.from === role) return;
-          showIncoming(data.from, data.text);
-        } catch (e) {}
-      });
-    }
-
-    function sendSignal(kind, text) {
-      playTone(520);
-      if (!client || !client.connected) {
-        setStatus('bad', 'Сначала дождитесь подключения');
+    function sendPing() {
+      playBeep(523.25, 0.12);
+      if (!client.connected) {
+        boxEl.textContent = 'Нет подключения';
         return;
       }
-      const msg = JSON.stringify({
-        from: role,
-        kind,
-        text,
-        ts: Date.now()
+      client.publish(topic, JSON.stringify({ sender: id, t: Date.now() }));
+      boxEl.textContent = 'Сигнал отправлен';
+    }
+
+    function playMelody() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        setTimeout(() => playBeep(freq, 0.22), idx * 140);
       });
-      client.publish(channel, msg, { qos: 0 });
     }
 
-    function showIncoming(from, text) {
-      const feed = document.getElementById('feed');
-      const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      feed.innerHTML = `<strong>${escapeHtml(from)}</strong> (${time}):<br>${escapeHtml(text)}`;
-      const top = document.getElementById('topCard');
-      top.classList.remove('flash');
-      void top.offsetWidth;
-      top.classList.add('flash');
-      playTone(880);
-      speak(text);
-    }
-
-    function playTone(freq) {
+    function playBeep(freq, dur) {
       try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = 'sine';
+        osc.type = 'triangle';
         osc.frequency.value = freq;
-        gain.gain.value = 0.08;
+        gain.gain.value = 0.12;
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start();
-        setTimeout(() => { osc.stop(); ctx.close(); }, 220);
+        setTimeout(() => { osc.stop(); ctx.close(); }, dur * 1000);
       } catch (e) {}
-    }
-
-    function speak(text) {
-      try {
-        if ('speechSynthesis' in window) {
-          window.speechSynthesis.cancel();
-          const u = new SpeechSynthesisUtterance(text);
-          u.lang = 'ru-RU';
-          window.speechSynthesis.speak(u);
-        }
-      } catch (e) {}
-    }
-
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, m => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[m]));
     }
   </script>
 </body>
