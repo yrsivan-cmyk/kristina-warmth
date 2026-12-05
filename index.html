@@ -36,13 +36,11 @@
       border: 1px solid rgba(255,255,255,0.08);
     }
     .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .status { font-size: 13px; color: var(--muted); font-weight: 600; }
+    .status { font-size: 13px; color: var(--warn); font-weight: 600; }
+    .status.ok { color: var(--ok); }
+    .status.bad { color: var(--bad); }
     .roles { display: flex; gap: 8px; margin-top: 10px; }
-    button, input {
-      font: inherit;
-      border-radius: 12px;
-      border: 0;
-    }
+    button, input { font: inherit; border-radius: 12px; border: 0; }
     button {
       background: var(--card-2);
       color: var(--text);
@@ -112,6 +110,7 @@
       <div class="roles">
         <button id="roleVanya" onclick="setRole('Ваня')" style="flex:1">Я Ваня</button>
         <button id="roleSon" onclick="setRole('Сын')" style="flex:1">Сын</button>
+        <button onclick="startConnect()">Подключить заново</button>
       </div>
     </div>
 
@@ -161,10 +160,13 @@
 
   <script>
     const topic = 'warmth-k94x2m-vanya-kristina-88';
-    const clientId = 'home_' + Math.random().toString(16).slice(2, 8);
+    const brokerUrl = 'wss://broker.emqx.io:8084/mqtt';
+    const clientId = 'm_' + Math.random().toString(16).slice(2, 10);
+
     let role = localStorage.getItem('home_role') || 'Ваня';
     let lastTaskText = localStorage.getItem('home_last_task') || 'Заданий пока нет';
     let logs = JSON.parse(localStorage.getItem('home_logs') || '[]');
+    let client = null;
 
     const statusEl = document.getElementById('status');
     const currentTaskEl = document.getElementById('currentTask');
@@ -173,34 +175,61 @@
     renderRole();
     currentTaskEl.textContent = lastTaskText;
     renderLogs();
+    window.addEventListener('load', () => setTimeout(startConnect, 250));
 
-    const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-      clientId,
-      clean: true,
-      reconnectPeriod: 2000
-    });
+    function setStatus(mode, text) {
+      statusEl.className = 'status' + (mode ? ' ' + mode : '');
+      statusEl.textContent = text;
+    }
 
-    client.on('connect', () => {
-      statusEl.textContent = 'Подключено';
-      client.subscribe(topic);
-    });
-
-    client.on('error', () => {
-      statusEl.textContent = 'Ошибка связи';
-    });
-
-    client.on('offline', () => {
-      statusEl.textContent = 'Переподключение...';
-    });
-
-    client.on('message', (t, payload) => {
-      if (t !== topic) return;
+    function startConnect() {
+      if (typeof window.mqtt === 'undefined') {
+        setStatus('bad', 'Не загрузился mqtt.js');
+        return;
+      }
+      if (client) {
+        try { client.end(true); } catch (e) {}
+        client = null;
+      }
+      setStatus('', 'Соединение...');
       try {
-        const msg = JSON.parse(payload.toString());
-        if (!msg || msg.sender === clientId) return;
-        handleIncoming(msg);
-      } catch (e) {}
-    });
+        client = window.mqtt.connect(brokerUrl, {
+          clientId,
+          clean: true,
+          connectTimeout: 7000,
+          reconnectPeriod: 2500
+        });
+      } catch (e) {
+        setStatus('bad', 'Ошибка запуска сокета');
+        return;
+      }
+
+      client.on('connect', () => {
+        setStatus('ok', 'Подключено');
+        client.subscribe(topic);
+      });
+
+      client.on('reconnect', () => {
+        setStatus('', 'Переподключение...');
+      });
+
+      client.on('error', () => {
+        setStatus('bad', 'Ошибка связи');
+      });
+
+      client.on('offline', () => {
+        setStatus('bad', 'Нет сети');
+      });
+
+      client.on('message', (t, payload) => {
+        if (t !== topic) return;
+        try {
+          const msg = JSON.parse(payload.toString());
+          if (!msg || msg.sender === clientId) return;
+          handleIncoming(msg);
+        } catch (e) {}
+      });
+    }
 
     function setRole(newRole) {
       role = newRole;
@@ -218,18 +247,12 @@
       const clean = String(taskText || '').trim();
       if (!clean) return;
       playBeep(587.33, 0.14);
-      const msg = {
-        sender: clientId,
-        type: 'task',
-        from: role,
-        text: clean,
-        ts: Date.now()
-      };
+      const msg = { sender: clientId, type: 'task', from: role, text: clean, ts: Date.now() };
       lastTaskText = 'Задание: ' + clean;
       localStorage.setItem('home_last_task', lastTaskText);
       currentTaskEl.textContent = lastTaskText;
       addLog('task', role + ': ' + clean);
-      if (client.connected) client.publish(topic, JSON.stringify(msg));
+      if (client && client.connected) client.publish(topic, JSON.stringify(msg));
     }
 
     function sendCustomTask() {
@@ -244,16 +267,9 @@
       playBeep(783.99, 0.14);
       const taskShort = lastTaskText.replace(/^Задание:\s*/, '');
       const text = role + ' — ' + statusLabel + (taskShort && taskShort !== 'Заданий пока нет' ? ' («' + taskShort + '»)' : '');
-      const msg = {
-        sender: clientId,
-        type: 'report',
-        statusCode,
-        from: role,
-        text,
-        ts: Date.now()
-      };
+      const msg = { sender: clientId, type: 'report', statusCode, from: role, text, ts: Date.now() };
       addLog(statusCode, text);
-      if (client.connected) client.publish(topic, JSON.stringify(msg));
+      if (client && client.connected) client.publish(topic, JSON.stringify(msg));
     }
 
     function handleIncoming(msg) {
